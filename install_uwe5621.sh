@@ -3,14 +3,14 @@ set -Eeuo pipefail
 
 PROGRAM_NAME=${0##*/}
 KERNEL_RELEASE=$(uname -r)
-BASE_URL=${UWE5621_BASE_URL:-https://raw.githubusercontent.com/ktpeng2026/uwe5621ds-aml-6.18/main}
+BASE_URL=${UWE5621_BASE_URL:-https://raw.githubusercontent.com/hanjiang2022/fnos_arm64_uwe5621ds-aml-6.18/main}
 SOURCE_DIR=${UWE5621_SOURCE_DIR:-}
 ARCHITECTURE=aarch64
 RELEASE_PATH=releases/${KERNEL_RELEASE}/${ARCHITECTURE}
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-DTB_TARGET=${UWE5621_DTB_TARGET:-/boot/dtb/amlogic/meson-sm1-a95xf3-air_gbit.dtb}
+DTB_TARGET=
 DTB_NAME=meson-sm1-a95xf3-air_spdif_uwe5621ds_gbit.dtb
-ORIGINAL_DTB_NAME=meson-sm1-a95xf3-air_gbit.dtb
+ORIGINAL_DTB_NAME=meson-sm1-a95xf3-air-gbit.dtb
 MODULE_DIR=/lib/modules/${KERNEL_RELEASE}/extra/uwe5621
 FIRMWARE_DIR=/lib/firmware/uwe5621
 WIFI_INI_DIR=/lib/firmware
@@ -32,19 +32,20 @@ Usage:
   sudo ./${PROGRAM_NAME} --source-dir DIR [--dtb-target PATH] [--install-mac-file]
 
 Options:
-  --url URL            Repository raw URL. Defaults to the ktpeng2026 GitHub repo.
+  --url URL            Repository raw URL. Defaults to the hanjiang2022 GitHub repo.
   --source-dir DIR     Repository checkout or releases/<kernel>/aarch64 directory.
-  --dtb-target PATH    Existing boot DTB path to replace. Defaults to /boot/dtb/amlogic/${ORIGINAL_DTB_NAME}.
+  --dtb-target PATH    Explicitly install the DTB to this existing boot path (skipped by default).
   --install-mac-file   Install unisoc_wifi_mac.txt if it exists in the source.
   -h, --help           Show this help.
 
 Required source files:
-  ${RELEASE_PATH}/{${DTB_NAME},uwe5621_bsp_sdio.ko,sprdwl_ng.ko,sprdbt_tty.ko,wcnmodem.bin,wifi_56630001_3ant.ini}
+  ${RELEASE_PATH}/{uwe5621_bsp_sdio.ko,sprdwl_ng.ko,sprdbt_tty.ko,wcnmodem.bin,wifi_56630001_3ant.ini}
 
-Optional source file:
+Optional source files:
+  ${RELEASE_PATH}/${DTB_NAME} (when --dtb-target is specified)
   ${RELEASE_PATH}/unisoc_wifi_mac.txt
 
-Default installation:
+DTB installation (opt-in):
   sudo ./${PROGRAM_NAME} --dtb-target /boot/dtb/amlogic/${ORIGINAL_DTB_NAME}
 EOF
 }
@@ -159,7 +160,10 @@ backup_and_install() {
 log "kernel: ${KERNEL_RELEASE}"
 log "collecting installation files"
 
-fetch_file "${DTB_NAME}" "${DTB_NAME}"
+if [[ -n ${DTB_TARGET} ]]; then
+  [[ -f ${DTB_TARGET} ]] || die "DTB target does not exist: ${DTB_TARGET}"
+  fetch_file "${DTB_NAME}" "${DTB_NAME}"
+fi
 for module in "${MODULES[@]}"; do
   fetch_file "${module}" "${module}"
 done
@@ -178,10 +182,12 @@ for module in "${MODULES[@]}"; do
   fi
 done
 
-[[ -f ${DTB_TARGET} ]] || die "DTB target does not exist: ${DTB_TARGET}"
-
-log "installing DTB to ${DTB_TARGET}"
-backup_and_install "${WORK_DIR}/${DTB_NAME}" "${DTB_TARGET}" 0644
+if [[ -n ${DTB_TARGET} ]]; then
+  log "installing DTB to ${DTB_TARGET}"
+  backup_and_install "${WORK_DIR}/${DTB_NAME}" "${DTB_TARGET}" 0644
+else
+  log "DTB installation skipped (use --dtb-target PATH to enable)"
+fi
 
 log "installing kernel modules"
 install -d -m 0755 "${MODULE_DIR}"

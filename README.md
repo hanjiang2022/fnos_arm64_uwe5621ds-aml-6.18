@@ -23,20 +23,18 @@ find /boot -type f -name '*a95xf3*dtb'
 modinfo -F vermagic "releases/$(uname -r)/aarch64/uwe5621_bsp_sdio.ko"
 ```
 
-将对应 `releases/<uname -r>/aarch64/` 目录复制到目标机，在该发布目录运行（把 DTB 路径改成该机器**实际启动使用**的文件）：
+将对应 `releases/<uname -r>/aarch64/` 目录复制到目标机，在该发布目录运行。默认**不安装 DTB**：
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y bluez rfkill
-sudo bash ./install_uwe5621.sh \
-  --source-dir "$PWD" \
-  --dtb-target /boot/dtb/amlogic/meson-sm1-a95xf3-air_gbit.dtb
+sudo bash ./install_uwe5621.sh --source-dir "$PWD"
 sudo reboot
 ```
 
-脚本在发布目录内运行时可省略 `--source-dir`；在仓库根目录运行时也会优先使用本地匹配版本的发布目录。若没有本地文件，则从仓库 `main` 分支的 GitHub raw 地址下载 `releases/$(uname -r)/aarch64/` 的文件，需要 `curl` 或 `wget` 及网络连接。默认安装目标为 `/boot/dtb/amlogic/meson-sm1-a95xf3-air_gbit.dtb`；如果实际启动路径不同，务必使用 `--dtb-target` 明确指定。**安装前确认目标文件是本机正在使用的启动 DTB，脚本会备份后替换它；仅运行 `build.sh` 不会写入 `/boot`。**
+脚本在发布目录内运行时可省略 `--source-dir`；在仓库根目录运行时也会优先使用本地匹配版本的发布目录。若没有本地文件，则默认从 `hanjiang2022/fnos_arm64_uwe5621ds-aml-6.18` 仓库 `main` 分支的 GitHub raw 地址下载 `releases/$(uname -r)/aarch64/` 的文件，需要 `curl` 或 `wget` 及网络连接；可通过 `--url` 覆盖。默认不下载也不安装 DTB。若确实需要安装 DTB，确认实际启动文件的路径后显式执行 `sudo bash ./install_uwe5621.sh --source-dir "$PWD" --dtb-target /boot/dtb/amlogic/meson-sm1-a95xf3-air-gbit.dtb`；脚本会备份原 DTB 后替换。仅运行 `build.sh` 不会写入 `/boot`。
 
-脚本会安装模块到 `/lib/modules/$(uname -r)/extra/uwe5621/`，固件到 `/lib/firmware/uwe5621/wcnmodem.bin`，配置到 `/lib/firmware/wifi_56630001_3ant.ini`，并设置模块开机加载、禁用 NetworkManager 的 Wi-Fi 省电及启用蓝牙 `uwe5621-bluetooth.service`。已有的 DTB、KO 和固件会生成带时间戳的 `.bak.*` 备份。完整安装脚本**不会自动安装** `bluez`/`rfkill`，请先执行上面的 apt 命令。
+脚本会安装模块到 `/lib/modules/$(uname -r)/extra/uwe5621/`，固件到 `/lib/firmware/uwe5621/wcnmodem.bin`，配置到 `/lib/firmware/wifi_56630001_3ant.ini`，并设置模块开机加载、禁用 NetworkManager 的 Wi-Fi 省电及启用蓝牙 `uwe5621-bluetooth.service`。已有的 KO、固件和显式选择安装的 DTB 会生成带时间戳的 `.bak.*` 备份。完整安装脚本**不会自动安装** `bluez`/`rfkill`，请先执行上面的 apt 命令。
 
 ## 只安装蓝牙服务
 
